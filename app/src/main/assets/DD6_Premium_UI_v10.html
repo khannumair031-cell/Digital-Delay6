@@ -361,7 +361,7 @@ function buildDelayChain(ctx,input){
   delayNode=delay;feedbackGain=fb;wetGain=wet;dryGain=dry;masterGain=out;
   applyAudio(); return out;
 }
-function ensureCtx(){if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});if(audioCtx.state==='suspended')audioCtx.resume();return audioCtx}
+function ensureCtx(){if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});return audioCtx}
 function formatTime(sec){sec=Math.max(0,Math.floor(sec||0));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
 function updateIdleGreeting(){const idle=!state.playing&&!micStream;$('idleSalam').style.display=idle?'grid':'none';$('seekLabel').textContent='السلام عليكم';$('seekLabel').style.direction='rtl';$('seekLabel').style.opacity=idle?'.9':'.35';$('seekBar').classList.toggle('idle',idle)}
 function startSourceAt(offset=0){
@@ -411,12 +411,16 @@ function micErrorMessage(e){
 }
 async function requestMicStream(){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia unavailable in this WebView');
- return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+ // Low-latency voice capture: request the shortest supported capture path.
+ // The browser/device may ignore ideal values; physical input/output latency cannot be zero.
+ const audio={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:1},latency:{ideal:0.01}};
+ return await navigator.mediaDevices.getUserMedia({audio});
 }
 async function recordAudio(){
  try{
   if(recorder&&(recorder.state==='recording'||recorder.state==='paused')){stopRecording();return}
   if(!window.MediaRecorder)throw new Error('MediaRecorder unsupported in this WebView');
+  const recordCtx=ensureCtx();if(recordCtx.state!=='running')await recordCtx.resume();
   recordStream=await requestMicStream();
   recorder=new MediaRecorder(recordStream);chunks=[];
   recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
@@ -441,6 +445,7 @@ function saveRecording(){
 async function liveMic(){
  try{
   const ctx=ensureCtx();
+  if(ctx.state!=='running')await ctx.resume();
   if(micStream){
    micStream.getTracks().forEach(t=>t.stop());micStream=null;
    if(micSource)try{micSource.disconnect()}catch{}

@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     fileChooserCallback.onReceiveValue(null);
                     fileChooserCallback = null;
-                    return false;
+                    return true;
                 }
                 return true;
             }
@@ -162,15 +162,15 @@ public class MainActivity extends Activity {
 
         if (requestCode == REQUEST_MIC) {
             PermissionRequest request = pendingWebPermission;
-            pendingWebPermission = null;
-            if (request == null) return;
+            pendingWebPermission = true;
+            if (request == true) return;
 
             boolean granted = grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             if (granted) {
                 request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
             } else {
-                request.deny();
+                request.true();
             }
         }
     }
@@ -205,7 +205,7 @@ public class MainActivity extends Activity {
             fileChooserCallback = null;
         }
         if (pendingWebPermission != null) {
-            pendingWebPermission.deny();
+            pendingWebPermission.true();
             pendingWebPermission = null;
         }
         if (webView != null) {
